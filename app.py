@@ -14,15 +14,16 @@ from urllib.parse import urlparse
 import time
 import hashlib
 import requests
-import google.generativeai as genai
+from google import genai
 
 # ========== GEMINI API CONFIGURATION ==========
 # Model ID is configurable via secrets. Google retires model IDs over time, so if
 # Gemini features stop working, change GEMINI_MODEL in secrets instead of editing code.
-GEMINI_MODEL = st.secrets.get("GEMINI_MODEL", "gemini-3.1-flash-lite")
+GEMINI_MODEL = st.secrets.get("GEMINI_MODEL", "gemini-2.5-flash")
 
+gemini_client = None
 try:
-    genai.configure(api_key=st.secrets["GEMINI_API_KEY"])
+    gemini_client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
     GEMINI_AVAILABLE = True
 except Exception as e:
     GEMINI_AVAILABLE = False
@@ -845,8 +846,7 @@ MATCHED_ACTION: [What the snippets report, or "NONE" if unrelated]
 REASONING: [2-3 sentences explaining why. Be specific about what matched or didn't match.]
 CONFIRMING_SOURCES: [Comma-separated source numbers that cover the same event, or "NONE"]"""
         
-        model_nli = genai.GenerativeModel(GEMINI_MODEL)
-        response = model_nli.generate_content(prompt, request_options={"timeout": 15})
+        response = gemini_client.models.generate_content(model=GEMINI_MODEL, contents=prompt)
         nli_response = response.text.strip() if response else ""
         
         # Parse the structured NLI response
@@ -1341,8 +1341,7 @@ Answer:
         record_api_call()
         apply_rate_limit()
         
-        model = genai.GenerativeModel(GEMINI_MODEL)
-        response_obj = model.generate_content(prompt, request_options={"timeout": 10})
+        response_obj = gemini_client.models.generate_content(model=GEMINI_MODEL, contents=prompt)
         return response_obj.text[:400]
     except:
         return None
@@ -1384,8 +1383,7 @@ def get_article_summary_gemini(article_text):
 
 Summary should be objective and factual."""
             
-            model = genai.GenerativeModel(GEMINI_MODEL)
-            response_obj = model.generate_content(prompt)
+            response_obj = gemini_client.models.generate_content(model=GEMINI_MODEL, contents=prompt)
             summary = response_obj.text[:500]  # Limit to 500 chars
             
             # Cache it
@@ -1435,8 +1433,7 @@ Provide a brief verification analysis including:
 3. Suggestions for independent verification
 Keep response to 3-4 sentences."""
             
-            model = genai.GenerativeModel(GEMINI_MODEL)
-            response_obj = model.generate_content(prompt)
+            response_obj = gemini_client.models.generate_content(model=GEMINI_MODEL, contents=prompt)
             verification = response_obj.text[:500]
             
             # Cache it
@@ -1554,14 +1551,17 @@ Answer:"""
             try:
                 record_api_call()
                 apply_rate_limit()
-                model = genai.GenerativeModel(GEMINI_MODEL)
-                result = model.generate_content(prompt)
+                result = gemini_client.models.generate_content(model=GEMINI_MODEL, contents=prompt)
                 
                 return f"""{result.text}
 
 🌐 Sources: {sources_list}"""
             except Exception as e:
-                # Gemini failed — summarize internet results locally
+                # Gemini failed — surface the real reason instead of silently degrading,
+                # then fall back to summarising the internet results locally.
+                print(f"[Gemini error] model={GEMINI_MODEL} :: {type(e).__name__}: {e}")
+                with st.expander("⚠️ Gemini unavailable — show technical details"):
+                    st.code(f"model: {GEMINI_MODEL}\n{type(e).__name__}: {e}")
                 snippets = [s.strip() for s in internet_text.split('. ') if len(s.strip()) > 30][:3]
                 if snippets:
                     return f"""Based on internet search:
@@ -1912,8 +1912,7 @@ Provide assessment on:
 4. Overall trustworthiness (0-100%)
 
 Keep response concise (max 150 words)"""
-                                model_gemini = genai.GenerativeModel(GEMINI_MODEL)
-                                response = model_gemini.generate_content(prompt)
+                                response = gemini_client.models.generate_content(model=GEMINI_MODEL, contents=prompt)
                                 gemini_analysis = response.text if response else None
                             except:
                                 gemini_analysis = None
