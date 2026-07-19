@@ -17,6 +17,10 @@ import requests
 import google.generativeai as genai
 
 # ========== GEMINI API CONFIGURATION ==========
+# Model ID is configurable via secrets. Google retires model IDs over time, so if
+# Gemini features stop working, change GEMINI_MODEL in secrets instead of editing code.
+GEMINI_MODEL = st.secrets.get("GEMINI_MODEL", "gemini-3.1-flash-lite")
+
 try:
     genai.configure(api_key=st.secrets["GEMINI_API_KEY"])
     GEMINI_AVAILABLE = True
@@ -841,7 +845,7 @@ MATCHED_ACTION: [What the snippets report, or "NONE" if unrelated]
 REASONING: [2-3 sentences explaining why. Be specific about what matched or didn't match.]
 CONFIRMING_SOURCES: [Comma-separated source numbers that cover the same event, or "NONE"]"""
         
-        model_nli = genai.GenerativeModel('gemini-2.0-flash')
+        model_nli = genai.GenerativeModel(GEMINI_MODEL)
         response = model_nli.generate_content(prompt, request_options={"timeout": 15})
         nli_response = response.text.strip() if response else ""
         
@@ -1337,7 +1341,7 @@ Answer:
         record_api_call()
         apply_rate_limit()
         
-        model = genai.GenerativeModel('gemini-2.0-flash')
+        model = genai.GenerativeModel(GEMINI_MODEL)
         response_obj = model.generate_content(prompt, request_options={"timeout": 10})
         return response_obj.text[:400]
     except:
@@ -1380,7 +1384,7 @@ def get_article_summary_gemini(article_text):
 
 Summary should be objective and factual."""
             
-            model = genai.GenerativeModel('gemini-2.0-flash')
+            model = genai.GenerativeModel(GEMINI_MODEL)
             response_obj = model.generate_content(prompt)
             summary = response_obj.text[:500]  # Limit to 500 chars
             
@@ -1431,7 +1435,7 @@ Provide a brief verification analysis including:
 3. Suggestions for independent verification
 Keep response to 3-4 sentences."""
             
-            model = genai.GenerativeModel('gemini-2.0-flash')
+            model = genai.GenerativeModel(GEMINI_MODEL)
             response_obj = model.generate_content(prompt)
             verification = response_obj.text[:500]
             
@@ -1494,7 +1498,7 @@ def improved_chatbot(user_question, article_text=""):
         
         # Search Method 1: SerpAPI Web Search (most reliable)
         try:
-            web_results = search_web_for_info(user_question, num_results=5)
+            web_results = search_web_for_info(search_query, num_results=5)
             if web_results:
                 for r in web_results:
                     title = r.get("title", "")
@@ -1550,7 +1554,7 @@ Answer:"""
             try:
                 record_api_call()
                 apply_rate_limit()
-                model = genai.GenerativeModel("gemini-2.0-flash")
+                model = genai.GenerativeModel(GEMINI_MODEL)
                 result = model.generate_content(prompt)
                 
                 return f"""{result.text}
@@ -1908,7 +1912,7 @@ Provide assessment on:
 4. Overall trustworthiness (0-100%)
 
 Keep response concise (max 150 words)"""
-                                model_gemini = genai.GenerativeModel('gemini-2.0-flash')
+                                model_gemini = genai.GenerativeModel(GEMINI_MODEL)
                                 response = model_gemini.generate_content(prompt)
                                 gemini_analysis = response.text if response else None
                             except:
