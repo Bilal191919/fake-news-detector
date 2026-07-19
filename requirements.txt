@@ -1,29 +1,15 @@
-# Core app
 streamlit
 joblib
-
-# ML — scikit-learn is PINNED to the version the models were trained with.
-# Loading lr_model.jb / vectorizer.jb with a different version can fail or
-# silently misbehave. Do not unpin without retraining the models.
 scikit-learn==1.6.1
 numpy
 pandas
 scipy
-
-# NLP
 textblob
-
-# Web scraping / requests
 requests
 beautifulsoup4
 lxml
 validators
-
-# LLM + search
 google-generativeai
-duckduckgo-search
-
-# Visualisation
 plotly
 matplotlib
 seaborn
